@@ -130,7 +130,7 @@ function switchMode() {
           <template v-if="isForgot">
             <p
               v-if="linkSent"
-              class="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+              class="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
               role="status"
             >
               If an account uses this e-mail, a link is on its way. It works for one hour.

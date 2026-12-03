@@ -129,7 +129,7 @@ function goToParent() {
           v-if="!noReply"
           type="button"
           class="icon-button"
-          :class="{ 'bg-white': replying }"
+          :class="{ 'bg-card': replying }"
           title="Reply"
           aria-label="Reply"
           :aria-expanded="replying"
@@ -238,7 +238,7 @@ function goToParent() {
 @reference '@/assets/main.css';
 
 .icon-button {
-  @apply inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent;
+  @apply inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-card disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent;
 }
 
 .comment-text {

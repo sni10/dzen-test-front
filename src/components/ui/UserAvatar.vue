@@ -18,7 +18,7 @@ const style = computed(() => {
 
 <template>
   <span
-    class="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-ink/80 ring-2 ring-white shadow-sm select-none"
+    class="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-[#1d1d35]/80 ring-2 ring-card shadow-sm select-none"
     :style="style"
     aria-hidden="true"
   >
