@@ -5,6 +5,8 @@ import { fetchSince } from '@/api/comments'
 import { fetchLiveToken } from '@/api/live'
 import type { Attachment, Comment } from '@/api/types'
 
+import { useStatsStore } from './stats'
+
 type LiveEvent =
   | { type: 'comment.created'; comment: Comment }
   | { type: 'attachment.updated'; commentId: string; attachment: Attachment }
@@ -61,20 +63,30 @@ export const useLiveStore = defineStore('live', () => {
     for (const id of ids) lastId = Math.max(lastId, Number(id))
   }
 
-  function addComment(comment: Comment) {
+  /** false if the comment is already here (own one shown at once, an event that came on two channels) */
+  function addComment(comment: Comment): boolean {
     remember([comment.id])
     const list = comment.parentId ? (replies[comment.parentId] ??= []) : topLevel.value
-    if (list.some((known) => known.id === comment.id)) return
+    if (list.some((known) => known.id === comment.id)) return false
     if (comment.parentId) list.push(comment)
     else topLevel.value = [comment, ...list]
+    return true
+  }
+
+  /** Own new comment or reply: shown at once; the event that follows is a duplicate. My comments card changes */
+  function addOwn(comment: Comment) {
+    addComment(comment)
+    useStatsStore().refresh()
   }
 
   function apply(event: LiveEvent) {
-    if (event.type === 'comment.created') addComment(event.comment)
-    else if (event.type === 'comment.score') scores[event.commentId] = event.score
+    if (event.type === 'comment.created') {
+      if (addComment(event.comment)) useStatsStore().bump()
+    } else if (event.type === 'comment.score') scores[event.commentId] = event.score
     else if (event.type === 'comment.updated') {
       const { text, isUfo, attachments } = event.comment
       patch(event.comment.id, { text, isUfo, attachments })
+      useStatsStore().refresh() // hidden or restored by a moderator: the UFO and shadowed cards
     } else if (event.type === 'attachment.updated') {
       const current = attachments[event.commentId] ?? []
       attachments[event.commentId] = [
@@ -87,7 +99,8 @@ export const useLiveStore = defineStore('live', () => {
   async function catchUp() {
     if (!lastId) return
     try {
-      for (const comment of await fetchSince(String(lastId))) addComment(comment)
+      const missed = (await fetchSince(String(lastId))).filter(addComment)
+      if (missed.length) useStatsStore().refresh()
     } catch {
       // the next reconnect tries again
     }
@@ -197,6 +210,7 @@ export const useLiveStore = defineStore('live', () => {
     patch,
     remember,
     addComment,
+    addOwn,
     connect,
     disconnect,
     reconnect,

@@ -68,7 +68,7 @@ async function onReplied(reply: Comment) {
     userName: props.comment.userName,
     text: props.comment.text,
   }
-  live.addComment({ ...reply, parent })
+  live.addOwn({ ...reply, parent })
   await nextTick()
   highlightComment(reply.id)
 }

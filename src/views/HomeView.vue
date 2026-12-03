@@ -109,7 +109,7 @@ onActivated(async () => {
 
 function onCreated(comment: Comment) {
   postedElsewhere.value = isDefaultView.value ? null : comment
-  live.addComment(comment) // the same path as comments of other people: no duplicate when the event arrives
+  live.addOwn(comment) // the same path as comments of other people: no duplicate when the event arrives
 }
 
 function showPending() {

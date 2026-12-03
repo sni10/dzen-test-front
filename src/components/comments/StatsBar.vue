@@ -3,11 +3,9 @@ import { computed, onMounted, watch } from 'vue'
 
 import AppIcon, { type IconName } from '@/components/ui/AppIcon.vue'
 import { useAuthStore } from '@/stores/auth'
-import { useLiveStore } from '@/stores/live'
 import { useStatsStore } from '@/stores/stats'
 
 const auth = useAuthStore()
-const live = useLiveStore()
 const store = useStatsStore()
 
 interface Card {
@@ -49,11 +47,7 @@ const cards = computed<Card[]>(() => {
 })
 
 onMounted(() => void store.load())
-// A new comment anywhere, signing in or out: the numbers change
-watch(
-  () => [live.topLevel.length, Object.values(live.replies).flat().length],
-  () => store.refresh(),
-)
+// Signing in or out: the personal cards change (live comments update the store themselves, see stores/live)
 watch(
   () => auth.user?.id,
   () => store.refresh(),

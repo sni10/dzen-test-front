@@ -7,6 +7,9 @@ import { useLiveStore } from '@/stores/live'
 import { useStatsStore } from '@/stores/stats'
 
 import { makeComment, mockFetch } from './helpers/comments'
+import { FakeWebSocket } from './setup'
+
+const socket = () => FakeWebSocket.instances[FakeWebSocket.instances.length - 1]!
 
 const answer = (stats: Stats) =>
   mockFetch(async () => new Response(JSON.stringify({ data: { stats } })))
@@ -55,18 +58,35 @@ describe('stats cards', () => {
     ])
   })
 
-  it('refreshes once after a burst of live comments', async () => {
+  it('counts comments from others without asking the server, each once', async () => {
+    vi.useFakeTimers()
+    const { wrapper, fetchMock } = await mountBar(GUEST)
+    const live = useLiveStore()
+    await live.connect()
+    socket().open()
+
+    for (const id of ['501', '502', '501']) {
+      socket().emit({ type: 'comment.created', comment: makeComment({ id }) }) // 501 twice: two channels
+    }
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(labels(wrapper)[0]).toBe('14 Comments')
+    expect(fetchMock).toHaveBeenCalledTimes(1) // the first load only
+  })
+
+  it('asks the server once after own comments and after moderation', async () => {
     vi.useFakeTimers()
     const { fetchMock } = await mountBar(GUEST)
     const live = useLiveStore()
+    await live.connect()
+    socket().open()
 
-    live.addComment(makeComment({ id: '501' }))
-    live.addComment(makeComment({ id: '502' }))
-    live.addComment(makeComment({ id: '503', parentId: '501' }))
-    await flushPromises()
+    live.addOwn(makeComment({ id: '601' }))
+    socket().emit({ type: 'comment.created', comment: makeComment({ id: '601' }) }) // the own one again
+    socket().emit({ type: 'comment.updated', comment: makeComment({ id: '7', isUfo: true }) })
     await vi.advanceTimersByTimeAsync(1000)
 
-    expect(fetchMock).toHaveBeenCalledTimes(2) // the first load + one refresh for the whole burst
+    expect(fetchMock).toHaveBeenCalledTimes(2) // the first load + one refresh for both
   })
 
   it('keeps the last numbers when a refresh fails', async () => {
