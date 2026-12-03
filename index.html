@@ -5,6 +5,24 @@
     <link rel="icon" href="/favicon.ico">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Comments</title>
+    <script>
+      // The theme before the first paint (no light flash): the saved choice, else the system's, followed until chosen
+      ;(() => {
+        const root = document.documentElement
+        const system = matchMedia('(prefers-color-scheme: dark)')
+        let saved = null
+        try {
+          saved = localStorage.getItem('theme')
+        } catch {}
+        root.dataset.theme = saved || (system.matches ? 'dark' : 'light')
+        system.addEventListener('change', (event) => {
+          try {
+            if (localStorage.getItem('theme')) return
+          } catch {}
+          root.dataset.theme = event.matches ? 'dark' : 'light'
+        })
+      })()
+    </script>
   </head>
   <body>
     <div id="app"></div>
