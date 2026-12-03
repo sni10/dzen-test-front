@@ -33,14 +33,14 @@
 
 ## Как фронтенд общается с бэкендом
 
-SPA и API живут на **одном адресе**: код обращается по относительным путям (`/graphql`, `/api/...`, `/ws/...`,
-`/media/...`), а прокси направляет их в Django. Адрес API не зашит в сборку, поэтому один образ работает на любом
+SPA и API живут на **одном адресе**: код обращается по относительным путям (`/graphql`, `/api/...`, `/media/...`,
+`/connection/websocket`), а прокси направляет их в Django, а живой сокет — в Centrifugo. Адрес API не зашит в сборку, поэтому один образ работает на любом
 хосте и CORS не нужен.
 
 | Где | Прокси |
 |---|---|
-| Продакшен / полный локальный стенд | Caddy (из `dzen-test-back`): `/api`, `/graphql`, `/ws`, `/media`, `/admin` → Django, всё остальное → это SPA (nginx) |
-| `npm run dev` | dev-сервер Vite проксирует те же пути на `API_PROXY_TARGET` (по умолчанию http://localhost:8000) |
+| Продакшен / полный локальный стенд | Caddy (из `dzen-test-back`): `/api`, `/graphql`, `/media`, `/admin` → Django, `/connection` → Centrifugo, всё остальное → это SPA (nginx) |
+| `npm run dev` | dev-сервер Vite проксирует те же пути на `API_PROXY_TARGET` (по умолчанию http://localhost:8000), `/connection` — на `LIVE_PROXY_TARGET` (http://localhost:8001) |
 
 ## Запуск
 

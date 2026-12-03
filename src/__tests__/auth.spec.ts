@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { gql } from '@/api/graphql'
+import { fetchLiveToken } from '@/api/live'
 import { request } from '@/api/rest'
 import AuthDialog from '@/components/auth/AuthDialog.vue'
 import CommentForm from '@/components/form/CommentForm.vue'
@@ -150,19 +151,18 @@ describe('the token on requests', () => {
     expect(protectedCalls).toBe(2)
   })
 
-  it('opens the WebSocket with the token once signed in', async () => {
+  it('opens a new live connection with a new token once signed in', async () => {
     vi.stubGlobal('fetch', backend())
-    const auth = useAuthStore()
+    vi.mocked(fetchLiveToken).mockClear()
     const live = useLiveStore()
     await live.connect()
-    expect(FakeWebSocket.instances[0]!.url).not.toContain('token=')
 
-    await auth.login('Rum8', 'pw')
+    await useAuthStore().login('Rum8', 'pw')
     await live.reconnect()
 
-    const url = FakeWebSocket.instances[FakeWebSocket.instances.length - 1]!.url
-    expect(url).toContain(`?token=${encodeURIComponent(auth.access!)}`)
+    expect(fetchLiveToken).toHaveBeenCalledTimes(2) // the backend puts the user's channels in the new one
     expect(FakeWebSocket.instances[0]!.closed).toBe(true)
+    expect(FakeWebSocket.instances).toHaveLength(2)
   })
 })
 

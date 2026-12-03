@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { fetchLiveToken } from '@/api/live'
 import App from '@/App.vue'
 import CommentThread from '@/components/comments/CommentThread.vue'
 import appRouter from '@/router'
@@ -19,14 +20,80 @@ afterEach(() => {
 })
 
 describe('live store', () => {
-  it('connects to /ws/comments/ on the same origin and reports its status', async () => {
+  it('connects to Centrifugo on the same origin with the token and reports its status', async () => {
     const live = useLiveStore()
 
     await live.connect()
-    expect(socket().url).toBe(`ws://${location.host}/ws/comments/`)
+    expect(socket().url).toBe(`ws://${location.host}/connection/websocket`)
     expect(live.status).toBe('connecting')
     socket().open()
+    expect(JSON.parse(socket().sent[0]!)).toEqual({ id: 1, connect: { token: 'live-token' } })
     expect(live.status).toBe('online')
+  })
+
+  it('answers the pings, or the server would close the connection', async () => {
+    const live = useLiveStore()
+    await live.connect()
+    socket().open()
+
+    socket().reply({})
+
+    expect(socket().sent.at(-1)).toBe('{}')
+  })
+
+  it('reads several replies in one frame', async () => {
+    const live = useLiveStore()
+    await live.connect()
+    socket().open()
+    const lines = ['10', '11'].map((id) =>
+      JSON.stringify({
+        push: {
+          channel: 'comments',
+          pub: { data: { type: 'comment.created', comment: makeComment({ id }) } },
+        },
+      }),
+    )
+
+    socket().onmessage?.({ data: lines.join('\n') })
+
+    expect(live.topLevel.map((c) => c.id)).toEqual(['11', '10'])
+  })
+
+  it('renews the token before it expires', async () => {
+    vi.useFakeTimers()
+    const live = useLiveStore()
+    await live.connect()
+    socket().open(60)
+
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    expect(JSON.parse(socket().sent.at(-1)!)).toEqual({ id: 2, refresh: { token: 'live-token' } })
+  })
+
+  it('an error from the server (e.g. too many connections) closes and retries later', async () => {
+    vi.useFakeTimers()
+    const live = useLiveStore()
+    await live.connect()
+    socket().onopen?.()
+
+    socket().reply({ id: 1, error: { code: 3504, message: 'connection limit' } })
+
+    expect(socket().closed).toBe(true)
+    expect(live.status).toBe('offline')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(FakeWebSocket.instances).toHaveLength(2)
+  })
+
+  it('retries when the token cannot be had', async () => {
+    vi.useFakeTimers()
+    vi.mocked(fetchLiveToken).mockRejectedValueOnce(new Error('429'))
+    const live = useLiveStore()
+
+    await live.connect()
+    expect(FakeWebSocket.instances).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(FakeWebSocket.instances).toHaveLength(1)
   })
 
   it('collects new comments and replies once each, and attachment updates', async () => {
