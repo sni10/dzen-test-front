@@ -70,11 +70,12 @@ describe('home page', () => {
   })
 
   it('shows an error with retry', async () => {
-    const fetchMock = mockFetch(async () => new Response('down', { status: 503 }))
+    // 503 is retried first (api/retry.ts): another server error shows the screen at once
+    const fetchMock = mockFetch(async () => new Response('down', { status: 500 }))
 
     const wrapper = await mountAt('/?sort=email', fetchMock)
 
-    expect(wrapper.text()).toContain('Server error (503)')
+    expect(wrapper.text()).toContain('Server error (500)')
     expect(wrapper.findAll('button').some((button) => button.text() === 'Retry')).toBe(true)
   })
 })

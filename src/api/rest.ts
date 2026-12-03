@@ -1,4 +1,5 @@
 /** REST calls (CAPTCHA, posting, preview, auth): same origin, JSON, field errors in DRF format. */
+import { fetchRetrying } from './retry'
 import { authHeaders, refreshSession } from './session'
 
 export interface MarkupProblem {
@@ -49,7 +50,7 @@ async function send(
   init: { method?: string; body?: unknown },
   withAuth: boolean,
 ): Promise<Response> {
-  return fetch(path, {
+  return fetchRetrying(path, {
     method: init.method ?? 'GET',
     headers: {
       ...(withAuth ? await authHeaders() : {}),

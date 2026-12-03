@@ -1,5 +1,6 @@
 /** Minimal GraphQL client: POST to /graphql on the same origin (Caddy / the Vite proxy route it to Django). */
 
+import { fetchRetrying } from './retry'
 import { authHeaders } from './session'
 
 export class GraphQLRequestError extends Error {
@@ -26,7 +27,7 @@ export async function gql<T>(
 ): Promise<T> {
   let response: Response
   try {
-    response = await fetch('/graphql', {
+    response = await fetchRetrying('/graphql', {
       method: 'POST',
       headers: {
         ...(await authHeaders()),
