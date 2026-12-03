@@ -67,8 +67,8 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
   <div ref="root" class="relative" @keydown.esc="close">
     <button
       type="button"
-      class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-accent transition-colors hover:bg-white"
-      :class="{ 'bg-white': open }"
+      class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-accent transition-colors hover:bg-card"
+      :class="{ 'bg-card': open }"
       title="Moderate"
       aria-label="Moderate"
       :aria-expanded="open"

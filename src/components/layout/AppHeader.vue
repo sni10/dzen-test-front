@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import AuthDialog from '@/components/auth/AuthDialog.vue'
+import ThemeToggle from '@/components/layout/ThemeToggle.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { type AuthMode, useAuthStore } from '@/stores/auth'
 import { useLiveStore } from '@/stores/live'
@@ -55,8 +56,10 @@ const indicator = computed(
         />
       </form>
 
+      <ThemeToggle class="max-md:ml-auto" />
+
       <!-- Nothing until the session restore finishes: no "Sign in" flash for a signed-in user -->
-      <div v-if="auth.ready" class="flex items-center gap-2 text-sm max-md:ml-auto">
+      <div v-if="auth.ready" class="flex items-center gap-2 text-sm">
         <template v-if="auth.user">
           <RouterLink
             v-if="auth.user.isModerator"
