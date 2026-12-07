@@ -7,10 +7,17 @@ import AppLightbox from '@/components/ui/AppLightbox.vue'
 import AppProgress from '@/components/ui/AppProgress.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useLiveStore } from '@/stores/live'
+import { useSoundStore } from '@/stores/sound'
 
 const auth = useAuthStore()
 // One WebSocket for the whole app: new comments and finished images arrive without reloading
 const live = useLiveStore()
+const sound = useSoundStore()
+
+watch(
+  () => live.replyToMe,
+  (reply) => reply && void sound.play(reply.id),
+)
 
 onMounted(async () => {
   await auth.restore() // the session from the refresh cookie first: the socket opens as the right user

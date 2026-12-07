@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia'
-import { reactive, ref, watch } from 'vue'
+import { reactive, ref, shallowRef, watch } from 'vue'
 
 import { fetchSince } from '@/api/comments'
 import type { Attachment, Comment } from '@/api/types'
 
 import { useAuthStore } from './auth'
+import { useAuthorStore } from './author'
 
 type LiveEvent =
   | { type: 'comment.created'; comment: Comment }
@@ -34,6 +35,9 @@ export const useLiveStore = defineStore('live', () => {
   /** A comment changed after it was loaded (hidden or restored by a moderator, shadowed): fields to overlay */
   const updates = reactive<Record<string, Partial<Comment>>>({})
 
+  /** The latest reply to this visitor's comment, written by someone else */
+  const replyToMe = shallowRef<Comment | null>(null)
+
   function patch(id: string, fields: Partial<Comment>) {
     updates[id] = { ...updates[id], ...fields }
   }
@@ -50,12 +54,24 @@ export const useLiveStore = defineStore('live', () => {
     for (const id of ids) lastId = Math.max(lastId, Number(id))
   }
 
+  // ponytail: by name, the event has no owner of the parent. Account names are unique; two guests with one name get
+  // each other's replies: send the parent's owner from the server if that matters
+  function isReplyToMe(comment: Comment): boolean {
+    const user = useAuthStore().user
+    const guest = useAuthorStore().fields
+    const me = user
+      ? { name: user.username, email: user.email }
+      : { name: guest.userName, email: guest.email }
+    return Boolean(me.name) && comment.parent?.userName === me.name && comment.email !== me.email
+  }
+
   function addComment(comment: Comment) {
     remember([comment.id])
     const list = comment.parentId ? (replies[comment.parentId] ??= []) : topLevel.value
     if (list.some((known) => known.id === comment.id)) return
     if (comment.parentId) list.push(comment)
     else topLevel.value = [comment, ...list]
+    if (isReplyToMe(comment)) replyToMe.value = comment
   }
 
   function apply(event: LiveEvent) {
@@ -162,6 +178,7 @@ export const useLiveStore = defineStore('live', () => {
     attachments,
     scores,
     updates,
+    replyToMe,
     patch,
     remember,
     addComment,
