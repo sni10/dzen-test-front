@@ -10,7 +10,7 @@ const progress = useProgressStore()
       v-if="progress.active"
       class="progress pointer-events-none fixed inset-x-0 top-0 z-60 h-[3px] bg-accent"
       role="progressbar"
-      aria-label="Sending"
+      aria-label="Working"
     />
   </Transition>
 </template>
