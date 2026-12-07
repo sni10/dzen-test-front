@@ -19,11 +19,7 @@ const router = useRouter()
 
 watch(
   () => live.replyToMe,
-  (reply) => {
-    if (!reply) return
-    void sound.play(reply.id)
-    void notifications.show(reply)
-  },
+  (reply) => reply && void sound.play(reply.id),
 )
 
 /** A click on a notification (public/sw.js): open the reply in this tab */
@@ -34,11 +30,15 @@ function onWorkerMessage(event: MessageEvent) {
 onMounted(async () => {
   navigator.serviceWorker?.addEventListener('message', onWorkerMessage)
   await auth.restore() // the session from the refresh cookie first: the socket opens as the right user
+  void notifications.sync()
   await live.connect()
   // Signing in or out changes what this visitor may see (own shadowed comments): reopen as the new user
   watch(
     () => auth.user?.id,
-    () => void live.reconnect(),
+    () => {
+      void notifications.sync()
+      void live.reconnect()
+    },
   )
 })
 onBeforeUnmount(() => {
