@@ -184,12 +184,14 @@ describe('public/sw.js', () => {
     return showNotification.mock.calls[0]
   }
 
-  it('shows a reply unless the visitor is looking at the site', async () => {
+  it('shows a reply unless the visitor is looking at the site on a computer', async () => {
     const [title, options] = (await push([]))!
     expect(title).toBe('Anna replied to you')
     expect(options).toMatchObject({ body: 'Hi', tag: 'reply-77', data: { url: '/c/77' } })
 
-    expect(await push([{ focused: true, visibilityState: 'visible' }])).toBeUndefined()
+    const watched = { focused: true, visibilityState: 'visible' }
+    expect(await push([watched])).toBeUndefined()
+    expect((await push([watched], 'Linux; Android 15'))![1]).toMatchObject({ silent: false })
     expect(await push([{ focused: false, visibilityState: 'visible' }])).toBeDefined()
     expect(await push([{ focused: true, visibilityState: 'hidden' }])).toBeDefined()
   })
