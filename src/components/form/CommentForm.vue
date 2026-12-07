@@ -8,6 +8,8 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAuthorStore } from '@/stores/author'
+import { useLiveStore } from '@/stores/live'
+import { useProgressStore } from '@/stores/progress'
 import { validateMarkup } from '@/utils/markup'
 import {
   type FieldErrors,
@@ -27,6 +29,8 @@ const emit = defineEmits<{ created: [comment: Comment]; cancel: [] }>()
 
 const author = useAuthorStore()
 const auth = useAuthStore()
+const live = useLiveStore()
+const progress = useProgressStore()
 const id = useId()
 
 const form = reactive<NewComment>({
@@ -142,8 +146,10 @@ async function submit() {
   if (Object.keys(errors.value).length) return focusFirstError()
 
   submitting.value = true
+  const done = progress.start()
   try {
     const comment = await postComment({ ...form, text: form.text.trim() })
+    void live.imagesReady(comment).then(done) // the form is free, the bar waits for the resized image
     if (!auth.isSignedIn) {
       author.remember({
         userName: form.userName.trim(),
@@ -159,6 +165,7 @@ async function submit() {
     emit('created', comment)
     void captcha.value?.refresh()
   } catch (err) {
+    done()
     if (err instanceof ApiError) {
       applyServerErrors(err)
       // Any attempt uses the CAPTCHA up on the server: always show a new one after an error

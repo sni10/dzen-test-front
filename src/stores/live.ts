@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 
 import { fetchSince } from '@/api/comments'
 import type { Attachment, Comment } from '@/api/types'
@@ -15,6 +15,8 @@ type LiveEvent =
 export type LiveStatus = 'connecting' | 'online' | 'offline'
 
 const MAX_BACKOFF_MS = 30_000
+/** Stop waiting for an image: its event may be lost with a dropped connection */
+const IMAGE_WAIT_MS = 30_000
 
 /**
  * Live updates from /ws/comments/ (same origin). Components read what arrived:
@@ -69,6 +71,26 @@ export const useLiveStore = defineStore('live', () => {
         event.attachment,
       ]
     }
+  }
+
+  /** Resolves when the images of a just posted comment are resized (or failed), at the latest in 30 s */
+  function imagesReady(comment: Comment): Promise<void> {
+    const pending = (comment.attachments ?? []).filter((item) => item.status === 'processing')
+    const isReady = () =>
+      pending.every(({ id }) =>
+        attachments[comment.id]?.some((item) => item.id === id && item.status !== 'processing'),
+      )
+    // The event may have come before the answer to the POST
+    if (isReady()) return Promise.resolve()
+    return new Promise((resolve) => {
+      const finish = () => {
+        stop()
+        clearTimeout(timer)
+        resolve()
+      }
+      const stop = watch(isReady, finish)
+      const timer = setTimeout(finish, IMAGE_WAIT_MS)
+    })
   }
 
   async function catchUp() {
@@ -143,6 +165,7 @@ export const useLiveStore = defineStore('live', () => {
     patch,
     remember,
     addComment,
+    imagesReady,
     connect,
     disconnect,
     reconnect,

@@ -4,6 +4,7 @@ import { RouterView } from 'vue-router'
 
 import AppHeader from '@/components/layout/AppHeader.vue'
 import AppLightbox from '@/components/ui/AppLightbox.vue'
+import AppProgress from '@/components/ui/AppProgress.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useLiveStore } from '@/stores/live'
 
@@ -25,6 +26,7 @@ onBeforeUnmount(() => live.disconnect())
 
 <template>
   <div class="flex min-h-screen flex-col">
+    <AppProgress />
     <AppHeader />
     <main class="mx-auto w-full max-w-4xl flex-1 px-4 py-6">
       <!-- The feed stays alive while a thread is open: back to it without reloading or losing the place -->
