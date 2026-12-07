@@ -9,6 +9,7 @@ import ThemeToggle from '@/components/layout/ThemeToggle.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { type AuthMode, useAuthStore } from '@/stores/auth'
 import { useLiveStore } from '@/stores/live'
+import { pluralize } from '@/utils/format'
 
 const auth = useAuthStore()
 const live = useLiveStore()
@@ -45,6 +46,14 @@ const indicator = computed(
         <span class="h-2 w-2 rounded-full" :class="indicator.dot" aria-hidden="true" />
         <!-- On a phone the long labels do not fit: the dot alone -->
         <span :class="{ 'max-sm:sr-only': live.status !== 'online' }">{{ indicator.label }}</span>
+      </span>
+      <!-- Outside role="status": a screen reader would read every change aloud -->
+      <span
+        v-if="live.online !== null"
+        class="-ml-1 text-xs whitespace-nowrap text-muted sm:-ml-3"
+        :title="`${pluralize(live.online, 'person', 'people')} on the site now`"
+      >
+        · {{ live.online }}<span class="max-sm:sr-only"> online</span>
       </span>
 
       <form class="ml-auto hidden md:block" role="search" @submit.prevent="submitSearch">
