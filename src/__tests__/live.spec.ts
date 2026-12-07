@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import App from '@/App.vue'
 import CommentThread from '@/components/comments/CommentThread.vue'
+import AppHeader from '@/components/layout/AppHeader.vue'
 import appRouter from '@/router'
 import { useLiveStore } from '@/stores/live'
 
@@ -76,6 +77,29 @@ describe('live store', () => {
 
     expect(lastVariables(fetchMock)).toEqual({ lastId: '30' })
     expect(live.topLevel.map((c) => c.id)).toEqual(['42'])
+  })
+
+  it('shows how many people are online next to "Live", only while connected', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: { template: '<div />' } }],
+    })
+    const header = mount(AppHeader, { global: { plugins: [router] } })
+    const live = useLiveStore()
+    await live.connect()
+    socket().open()
+    await flushPromises()
+    expect(header.text()).not.toContain('online') // not known yet
+
+    socket().emit({ type: 'online', count: 12 })
+    await flushPromises()
+    expect(header.text()).toContain('· 12 online')
+    expect(header.find('[title="12 people on the site now"]').exists()).toBe(true)
+
+    socket().drop()
+    await flushPromises()
+    expect(header.text()).not.toContain('online')
+    live.disconnect()
   })
 
   it('stops reconnecting after disconnect()', async () => {

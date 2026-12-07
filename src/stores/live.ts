@@ -1,20 +1,24 @@
 import { defineStore } from 'pinia'
-import { reactive, ref } from 'vue'
+import { reactive, ref, shallowRef, watch } from 'vue'
 
 import { fetchSince } from '@/api/comments'
 import type { Attachment, Comment } from '@/api/types'
 
 import { useAuthStore } from './auth'
+import { useAuthorStore } from './author'
 
 type LiveEvent =
   | { type: 'comment.created'; comment: Comment }
   | { type: 'attachment.updated'; commentId: string; attachment: Attachment }
   | { type: 'comment.score'; commentId: string; score: number }
   | { type: 'comment.updated'; comment: Comment }
+  | { type: 'online'; count: number }
 
 export type LiveStatus = 'connecting' | 'online' | 'offline'
 
 const MAX_BACKOFF_MS = 30_000
+/** Stop waiting for an image: its event may be lost with a dropped connection */
+const IMAGE_WAIT_MS = 30_000
 
 /**
  * Live updates from /ws/comments/ (same origin). Components read what arrived:
@@ -24,6 +28,8 @@ const MAX_BACKOFF_MS = 30_000
  */
 export const useLiveStore = defineStore('live', () => {
   const status = ref<LiveStatus>('offline')
+  /** People on the site now; null while it is unknown (no connection) */
+  const online = ref<number | null>(null)
   const topLevel = ref<Comment[]>([])
   const replies = reactive<Record<string, Comment[]>>({})
   const attachments = reactive<Record<string, Attachment[]>>({})
@@ -31,6 +37,9 @@ export const useLiveStore = defineStore('live', () => {
   const scores = reactive<Record<string, number>>({})
   /** A comment changed after it was loaded (hidden or restored by a moderator, shadowed): fields to overlay */
   const updates = reactive<Record<string, Partial<Comment>>>({})
+
+  /** The latest reply to this visitor's comment, written by someone else */
+  const replyToMe = shallowRef<Comment | null>(null)
 
   function patch(id: string, fields: Partial<Comment>) {
     updates[id] = { ...updates[id], ...fields }
@@ -48,16 +57,29 @@ export const useLiveStore = defineStore('live', () => {
     for (const id of ids) lastId = Math.max(lastId, Number(id))
   }
 
+  // ponytail: by name, the event has no owner of the parent. Account names are unique; two guests with one name get
+  // each other's replies: send the parent's owner from the server if that matters
+  function isReplyToMe(comment: Comment): boolean {
+    const user = useAuthStore().user
+    const guest = useAuthorStore().fields
+    const me = user
+      ? { name: user.username, email: user.email }
+      : { name: guest.userName, email: guest.email }
+    return Boolean(me.name) && comment.parent?.userName === me.name && comment.email !== me.email
+  }
+
   function addComment(comment: Comment) {
     remember([comment.id])
     const list = comment.parentId ? (replies[comment.parentId] ??= []) : topLevel.value
     if (list.some((known) => known.id === comment.id)) return
     if (comment.parentId) list.push(comment)
     else topLevel.value = [comment, ...list]
+    if (isReplyToMe(comment)) replyToMe.value = comment
   }
 
   function apply(event: LiveEvent) {
     if (event.type === 'comment.created') addComment(event.comment)
+    else if (event.type === 'online') online.value = event.count
     else if (event.type === 'comment.score') scores[event.commentId] = event.score
     else if (event.type === 'comment.updated') {
       const { text, isUfo, attachments } = event.comment
@@ -69,6 +91,26 @@ export const useLiveStore = defineStore('live', () => {
         event.attachment,
       ]
     }
+  }
+
+  /** Resolves when the images of a just posted comment are resized (or failed), at the latest in 30 s */
+  function imagesReady(comment: Comment): Promise<void> {
+    const pending = (comment.attachments ?? []).filter((item) => item.status === 'processing')
+    const isReady = () =>
+      pending.every(({ id }) =>
+        attachments[comment.id]?.some((item) => item.id === id && item.status !== 'processing'),
+      )
+    // The event may have come before the answer to the POST
+    if (isReady()) return Promise.resolve()
+    return new Promise((resolve) => {
+      const finish = () => {
+        stop()
+        clearTimeout(timer)
+        resolve()
+      }
+      const stop = watch(isReady, finish)
+      const timer = setTimeout(finish, IMAGE_WAIT_MS)
+    })
   }
 
   async function catchUp() {
@@ -112,6 +154,7 @@ export const useLiveStore = defineStore('live', () => {
       if (socket !== current) return
       socket = null
       status.value = 'offline'
+      online.value = null
       if (stopped) return
       retry = setTimeout(() => void connect(), backoff)
       backoff = Math.min(backoff * 2, MAX_BACKOFF_MS)
@@ -125,6 +168,7 @@ export const useLiveStore = defineStore('live', () => {
     socket = null
     closing?.close()
     status.value = 'offline'
+    online.value = null
   }
 
   /** After signing in or out: the server fixes who is listening when the socket opens */
@@ -135,14 +179,17 @@ export const useLiveStore = defineStore('live', () => {
 
   return {
     status,
+    online,
     topLevel,
     replies,
     attachments,
     scores,
     updates,
+    replyToMe,
     patch,
     remember,
     addComment,
+    imagesReady,
     connect,
     disconnect,
     reconnect,

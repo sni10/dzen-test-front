@@ -8,6 +8,8 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAuthorStore } from '@/stores/author'
+import { useLiveStore } from '@/stores/live'
+import { useProgressStore } from '@/stores/progress'
 import { validateMarkup } from '@/utils/markup'
 import {
   type FieldErrors,
@@ -27,6 +29,8 @@ const emit = defineEmits<{ created: [comment: Comment]; cancel: [] }>()
 
 const author = useAuthorStore()
 const auth = useAuthStore()
+const live = useLiveStore()
+const progress = useProgressStore()
 const id = useId()
 
 const form = reactive<NewComment>({
@@ -136,14 +140,17 @@ function applyServerErrors(error: ApiError) {
 }
 
 async function submit() {
+  if (submitting.value) return // Shift+Enter is not stopped by the disabled button
   for (const field of ['userName', 'email', 'homePage', 'text', 'captchaAnswer'] as const)
     touched.add(field)
   errors.value = validateForm(form, { captcha: !auth.isSignedIn })
   if (Object.keys(errors.value).length) return focusFirstError()
 
   submitting.value = true
+  const done = progress.start()
   try {
     const comment = await postComment({ ...form, text: form.text.trim() })
+    void live.imagesReady(comment).then(done) // the form is free, the bar waits for the resized image
     if (!auth.isSignedIn) {
       author.remember({
         userName: form.userName.trim(),
@@ -159,6 +166,7 @@ async function submit() {
     emit('created', comment)
     void captcha.value?.refresh()
   } catch (err) {
+    done()
     if (err instanceof ApiError) {
       applyServerErrors(err)
       // Any attempt uses the CAPTCHA up on the server: always show a new one after an error
@@ -279,6 +287,7 @@ async function submit() {
         :aria-invalid="Boolean(errors.text)"
         @blur="check('text')"
         @input="onInput('text')"
+        @keydown.shift.enter.exact.prevent="submit"
       />
 
       <div class="mt-1 flex justify-between gap-2 text-sm">
@@ -322,7 +331,7 @@ async function submit() {
     </p>
 
     <div class="flex flex-wrap items-center gap-2">
-      <button type="submit" class="btn-primary" :disabled="submitting">
+      <button type="submit" class="btn-primary" title="Shift+Enter" :disabled="submitting">
         {{ submitting ? 'Sending…' : isReply ? 'Reply' : 'Post comment' }}
       </button>
       <button type="button" class="btn-ghost" :disabled="previewing" @click="togglePreview">

@@ -7,6 +7,7 @@ import type { Comment } from '@/api/types'
 import CommentCard from '@/components/comments/CommentCard.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useLiveStore } from '@/stores/live'
+import { useProgressStore } from '@/stores/progress'
 import ModerationView from '@/views/ModerationView.vue'
 
 import { type FetchMock, makeComment, mockFetch } from './helpers/comments'
@@ -118,7 +119,9 @@ describe('moderation menu', () => {
       .findAll('button')
       .find((b) => b.text() === 'Ban')!
       .trigger('click')
+    expect(useProgressStore().active).toBe(true) // the bar at the top until the server answers
     await flushPromises()
+    expect(useProgressStore().active).toBe(false)
 
     expect(graphqlCalls(fetchMock).at(-1)!.variables).toEqual({
       id: '8',

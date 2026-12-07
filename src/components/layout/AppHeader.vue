@@ -3,10 +3,13 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import AuthDialog from '@/components/auth/AuthDialog.vue'
+import NotificationToggle from '@/components/layout/NotificationToggle.vue'
+import SoundToggle from '@/components/layout/SoundToggle.vue'
 import ThemeToggle from '@/components/layout/ThemeToggle.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { type AuthMode, useAuthStore } from '@/stores/auth'
 import { useLiveStore } from '@/stores/live'
+import { pluralize } from '@/utils/format'
 
 const auth = useAuthStore()
 const live = useLiveStore()
@@ -33,7 +36,7 @@ const indicator = computed(
 
 <template>
   <header class="border-b border-line bg-card">
-    <div class="mx-auto flex h-14 max-w-4xl items-center gap-4 px-4">
+    <div class="mx-auto flex h-14 max-w-4xl items-center gap-2 px-4 sm:gap-4">
       <RouterLink to="/" class="text-lg font-bold text-ink hover:text-accent">Comments</RouterLink>
       <span
         class="flex items-center gap-2 text-xs text-muted"
@@ -41,7 +44,16 @@ const indicator = computed(
         :title="live.status === 'online' ? 'New comments appear without reloading' : ''"
       >
         <span class="h-2 w-2 rounded-full" :class="indicator.dot" aria-hidden="true" />
-        {{ indicator.label }}
+        <!-- On a phone the long labels do not fit: the dot alone -->
+        <span :class="{ 'max-sm:sr-only': live.status !== 'online' }">{{ indicator.label }}</span>
+      </span>
+      <!-- Outside role="status": a screen reader would read every change aloud -->
+      <span
+        v-if="live.online !== null"
+        class="-ml-1 text-xs whitespace-nowrap text-muted sm:-ml-3"
+        :title="`${pluralize(live.online, 'person', 'people')} on the site now`"
+      >
+        · {{ live.online }}<span class="max-sm:sr-only"> online</span>
       </span>
 
       <form class="ml-auto hidden md:block" role="search" @submit.prevent="submitSearch">
@@ -56,7 +68,12 @@ const indicator = computed(
         />
       </form>
 
-      <ThemeToggle class="max-md:ml-auto" />
+      <div class="flex items-center max-md:ml-auto">
+        <NotificationToggle />
+        <!-- No room on a phone, which has its own mute -->
+        <SoundToggle class="max-sm:hidden" />
+        <ThemeToggle />
+      </div>
 
       <!-- Nothing until the session restore finishes: no "Sign in" flash for a signed-in user -->
       <div v-if="auth.ready" class="flex items-center gap-2 text-sm">
@@ -76,13 +93,28 @@ const indicator = computed(
             <UserAvatar :name="auth.user.username" :size="30" />
             <span class="hidden font-semibold sm:inline">{{ auth.user.username }}</span>
           </RouterLink>
-          <button type="button" class="btn-ghost px-2 py-1" @click="auth.logout()">Sign out</button>
+          <button
+            type="button"
+            class="btn-ghost px-2 py-1 whitespace-nowrap"
+            @click="auth.logout()"
+          >
+            Sign out
+          </button>
         </template>
         <template v-else>
-          <button type="button" class="btn-ghost px-3 py-1" @click="dialog = 'login'">
+          <button
+            type="button"
+            class="btn-ghost px-3 py-1 whitespace-nowrap"
+            @click="dialog = 'login'"
+          >
             Sign in
           </button>
-          <button type="button" class="btn-primary px-3 py-1" @click="dialog = 'register'">
+          <!-- No room on a phone: the sign-in dialog leads to registration too -->
+          <button
+            type="button"
+            class="btn-primary px-3 py-1 max-sm:hidden"
+            @click="dialog = 'register'"
+          >
             Sign up
           </button>
         </template>

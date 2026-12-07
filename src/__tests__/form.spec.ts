@@ -165,6 +165,22 @@ describe('CommentForm', () => {
     expect(useAuthorStore().fields.userName).toBe('Rum8')
   })
 
+  it('posts once on Shift+Enter in the text; plain Enter is a new line', async () => {
+    const fetchMock = backend()
+    const wrapper = await mountForm(fetchMock)
+    await fill(wrapper, VALID)
+    const area = wrapper.find('textarea')
+
+    await area.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(posts(fetchMock)).toHaveLength(0)
+
+    void area.trigger('keydown', { key: 'Enter', shiftKey: true })
+    void area.trigger('keydown', { key: 'Enter', shiftKey: true }) // still sending: ignored
+    await flushPromises()
+    expect(posts(fetchMock)).toHaveLength(1)
+  })
+
   it('asks only guests for a CAPTCHA', async () => {
     const fetchMock = backend()
     const auth = useAuthStore()
