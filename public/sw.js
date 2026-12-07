@@ -8,16 +8,14 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
       const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      // A phone always shows it, with the system sound: it freezes hidden pages, and a page nobody has tapped yet
-      // may not play its own sound
+      // A phone always shows it: a page nobody has tapped yet may not play its own sound
       const android = /Android/i.test(self.navigator.userAgent)
       // On a computer the visitor is looking at the site: the reply is already on the page
       if (!android && tabs.some((tab) => tab.focused && tab.visibilityState === 'visible')) return
-      const silent = !android && tabs.length > 0 // an open page rings itself, with its own switch
+      // Never silent: an open page cannot always ring (no click on it yet), and two sounds are better than none
       await self.registration.showNotification(title, {
         body,
         tag,
-        silent,
         icon: '/favicon.ico',
         data: { url },
       })

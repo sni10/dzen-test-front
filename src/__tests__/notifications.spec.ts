@@ -191,15 +191,13 @@ describe('public/sw.js', () => {
 
     const watched = { focused: true, visibilityState: 'visible' }
     expect(await push([watched])).toBeUndefined()
-    expect((await push([watched], 'Linux; Android 15'))![1]).toMatchObject({ silent: false })
+    expect(await push([watched], 'Linux; Android 15')).toBeDefined()
     expect(await push([{ focused: false, visibilityState: 'visible' }])).toBeDefined()
     expect(await push([{ focused: true, visibilityState: 'hidden' }])).toBeDefined()
   })
 
-  it('is silent only where an open page plays its own sound', async () => {
+  it('leaves the sound to the system even with the site open', async () => {
     const hidden = { focused: false, visibilityState: 'hidden' }
-    expect((await push([hidden]))![1]).toMatchObject({ silent: true })
-    expect((await push([]))![1]).toMatchObject({ silent: false })
-    expect((await push([hidden], 'Linux; Android 15'))![1]).toMatchObject({ silent: false })
+    expect((await push([hidden]))![1]).not.toHaveProperty('silent')
   })
 })
