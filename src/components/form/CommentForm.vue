@@ -136,6 +136,7 @@ function applyServerErrors(error: ApiError) {
 }
 
 async function submit() {
+  if (submitting.value) return // Shift+Enter is not stopped by the disabled button
   for (const field of ['userName', 'email', 'homePage', 'text', 'captchaAnswer'] as const)
     touched.add(field)
   errors.value = validateForm(form, { captcha: !auth.isSignedIn })
@@ -279,6 +280,7 @@ async function submit() {
         :aria-invalid="Boolean(errors.text)"
         @blur="check('text')"
         @input="onInput('text')"
+        @keydown.shift.enter.exact.prevent="submit"
       />
 
       <div class="mt-1 flex justify-between gap-2 text-sm">
@@ -322,7 +324,7 @@ async function submit() {
     </p>
 
     <div class="flex flex-wrap items-center gap-2">
-      <button type="submit" class="btn-primary" :disabled="submitting">
+      <button type="submit" class="btn-primary" title="Shift+Enter" :disabled="submitting">
         {{ submitting ? 'Sending…' : isReply ? 'Reply' : 'Post comment' }}
       </button>
       <button type="button" class="btn-ghost" :disabled="previewing" @click="togglePreview">
