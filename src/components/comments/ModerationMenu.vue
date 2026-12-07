@@ -5,11 +5,13 @@ import { hideComment, restoreComment, shadowban } from '@/api/moderation'
 import type { Comment } from '@/api/types'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useLiveStore } from '@/stores/live'
+import { useProgressStore } from '@/stores/progress'
 import { useStatsStore } from '@/stores/stats'
 
 const props = defineProps<{ comment: Comment }>()
 
 const live = useLiveStore()
+const progress = useProgressStore()
 const id = useId()
 const open = ref(false)
 const banning = ref(false)
@@ -27,6 +29,7 @@ function close() {
 
 async function act(run: () => Promise<void>) {
   busy.value = true
+  const done = progress.start() // a ban of an author with thousands of comments takes seconds
   error.value = null
   try {
     await run()
@@ -35,6 +38,7 @@ async function act(run: () => Promise<void>) {
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Something went wrong'
   } finally {
+    done()
     busy.value = false
   }
 }

@@ -8,10 +8,12 @@ import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { useAsync } from '@/composables/useAsync'
 import { useAuthStore } from '@/stores/auth'
 import { useLiveStore } from '@/stores/live'
+import { useProgressStore } from '@/stores/progress'
 import { useStatsStore } from '@/stores/stats'
 import { formatDate, pluralize } from '@/utils/format'
 
 const auth = useAuthStore()
+const progress = useProgressStore()
 const bans = useAsync((signal) => fetchShadowBans(signal))
 const lifting = ref<string | null>(null)
 const error = ref<string | null>(null)
@@ -26,6 +28,7 @@ watch(
 
 async function lift(ban: ShadowBan) {
   lifting.value = ban.id
+  const done = progress.start()
   error.value = null
   try {
     // The feed is kept alive behind this page: unmark the author's comments there too
@@ -37,6 +40,7 @@ async function lift(ban: ShadowBan) {
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Could not lift the ban'
   } finally {
+    done()
     lifting.value = null
   }
 }
