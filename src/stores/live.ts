@@ -12,6 +12,7 @@ type LiveEvent =
   | { type: 'attachment.updated'; commentId: string; attachment: Attachment }
   | { type: 'comment.score'; commentId: string; score: number }
   | { type: 'comment.updated'; comment: Comment }
+  | { type: 'online'; count: number }
 
 export type LiveStatus = 'connecting' | 'online' | 'offline'
 
@@ -27,6 +28,8 @@ const IMAGE_WAIT_MS = 30_000
  */
 export const useLiveStore = defineStore('live', () => {
   const status = ref<LiveStatus>('offline')
+  /** People on the site now; null while it is unknown (no connection) */
+  const online = ref<number | null>(null)
   const topLevel = ref<Comment[]>([])
   const replies = reactive<Record<string, Comment[]>>({})
   const attachments = reactive<Record<string, Attachment[]>>({})
@@ -76,6 +79,7 @@ export const useLiveStore = defineStore('live', () => {
 
   function apply(event: LiveEvent) {
     if (event.type === 'comment.created') addComment(event.comment)
+    else if (event.type === 'online') online.value = event.count
     else if (event.type === 'comment.score') scores[event.commentId] = event.score
     else if (event.type === 'comment.updated') {
       const { text, isUfo, attachments } = event.comment
@@ -150,6 +154,7 @@ export const useLiveStore = defineStore('live', () => {
       if (socket !== current) return
       socket = null
       status.value = 'offline'
+      online.value = null
       if (stopped) return
       retry = setTimeout(() => void connect(), backoff)
       backoff = Math.min(backoff * 2, MAX_BACKOFF_MS)
@@ -163,6 +168,7 @@ export const useLiveStore = defineStore('live', () => {
     socket = null
     closing?.close()
     status.value = 'offline'
+    online.value = null
   }
 
   /** After signing in or out: the server fixes who is listening when the socket opens */
@@ -173,6 +179,7 @@ export const useLiveStore = defineStore('live', () => {
 
   return {
     status,
+    online,
     topLevel,
     replies,
     attachments,
