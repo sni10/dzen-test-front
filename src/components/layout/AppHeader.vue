@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import AuthDialog from '@/components/auth/AuthDialog.vue'
+import SoundToggle from '@/components/layout/SoundToggle.vue'
 import ThemeToggle from '@/components/layout/ThemeToggle.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { type AuthMode, useAuthStore } from '@/stores/auth'
@@ -56,7 +57,11 @@ const indicator = computed(
         />
       </form>
 
-      <ThemeToggle class="max-md:ml-auto" />
+      <div class="flex items-center max-md:ml-auto">
+        <!-- No room on a phone, which has its own mute -->
+        <SoundToggle class="max-sm:hidden" />
+        <ThemeToggle />
+      </div>
 
       <!-- Nothing until the session restore finishes: no "Sign in" flash for a signed-in user -->
       <div v-if="auth.ready" class="flex items-center gap-2 text-sm">
